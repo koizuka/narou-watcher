@@ -65,10 +65,13 @@ type IsNoticeListPage struct {
  * @param page 更新チェック中小説一覧ページ(IsNoticeListURL)を取得した結果を与えること
  */
 func ParseIsNoticeList(page *scraper.Page, wantTitle string) (*IsNoticeListPage, error) {
-	const maintenanceTitle = "メンテナンス中 | 小説家になろうグループ"
 	title := page.Find("title").Text()
-	if title == maintenanceTitle {
-		return nil, fmt.Errorf("under maintenance")
+	if title == MaintenanceTitle {
+		var u string
+		if page.BaseUrl != nil {
+			u = page.BaseUrl.String()
+		}
+		return nil, MaintenanceError{URL: u}
 	}
 	if title != wantTitle {
 		return nil, TitleMismatchError{title, wantTitle}

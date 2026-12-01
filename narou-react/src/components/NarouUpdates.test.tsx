@@ -1,8 +1,8 @@
 import { createTheme, ThemeProvider } from '@mui/material/styles';
-import React, { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React, { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { SWRConfig } from 'swr';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from "../narouApi/ApiError";
 import { NarouApi } from '../narouApi/NarouApi';
 import { NarouUpdates } from './NarouUpdates';
@@ -38,6 +38,10 @@ function setup() {
 
 beforeEach(() => {
 	vi.clearAllMocks();
+});
+
+afterEach(() => {
+	cleanup();
 });
 
 test('login page when not logged in', async () => {
@@ -76,6 +80,50 @@ test('login page when not logged in', async () => {
 		await sleep(0);
 	});
 	expect(mockLogin).toHaveBeenCalledExactlyOnceWith('id', 'password');
+});
+
+test('maintenance notice when narou is under maintenance', async () => {
+	const { mockCall, api } = setup();
+	const titleBefore = document.title;
+	mockCall.mockImplementation(() => Promise.reject(new ApiError(503, 'Under Maintenance:小説家になろうはメンテナンス中です (https://syosetu.com/favnovelmain/isnoticelist/)\n')));
+
+	await act(async () => {
+		render(
+			<ThemeProvider theme={theme}>
+				<SWRConfig value={{ provider: () => new Map() }}>
+					<NarouUpdates api={api} />
+				</SWRConfig>
+			</ThemeProvider>
+		);
+		return Promise.resolve();
+	});
+
+	expect(await screen.findByTestId('maintenance-notice')).toBeInTheDocument();
+	expect(screen.getByText('小説家になろうはメンテナンス中です')).toBeInTheDocument();
+	expect(document.title).toBe('なろう メンテナンス中');
+
+	// アンマウントで元のタイトルに戻る
+	cleanup();
+	expect(document.title).toBe(titleBefore);
+});
+
+test('generic error view for other 503 errors', async () => {
+	const { mockCall, api } = setup();
+	mockCall.mockImplementation(() => Promise.reject(new ApiError(503, 'Internal Server Error: something')));
+
+	await act(async () => {
+		render(
+			<ThemeProvider theme={theme}>
+				<SWRConfig value={{ provider: () => new Map() }}>
+					<NarouUpdates api={api} />
+				</SWRConfig>
+			</ThemeProvider>
+		);
+		return Promise.resolve();
+	});
+
+	expect(await screen.findByText(/is not working/)).toBeInTheDocument();
+	expect(screen.queryByTestId('maintenance-notice')).not.toBeInTheDocument();
 });
 
 test('empty', async () => {
