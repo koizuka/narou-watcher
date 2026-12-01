@@ -122,7 +122,8 @@ test('generic error view for other 503 errors', async () => {
 		return Promise.resolve();
 	});
 
-	expect(await screen.findByText(/is not working/)).toBeInTheDocument();
+	expect(await screen.findByTestId('server-error-notice')).toBeInTheDocument();
+	expect(screen.getByText('Internal Server Error: something')).toBeInTheDocument();
 	expect(screen.queryByTestId('maintenance-notice')).not.toBeInTheDocument();
 });
 
