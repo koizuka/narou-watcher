@@ -25,3 +25,17 @@ test('AutoLinkText', async () => {
   expect(a[0].href).toBe('https://example.com/');
   expect(a[1].href).toBe('https://example2.com/');
 });
+
+test.each([
+  ['plain text without URL', 'Internal Server Error: something', 0],
+  ['text after the last URL', 'see https://example.com for details\n', 1],
+])('AutoLinkText keeps %s', async (_, text, links) => {
+  let target!: HTMLElement;
+  await act(() => {
+    target = render(<AutoLinkText text={text} />).container;
+    return Promise.resolve();
+  });
+
+  expect(target.textContent).toBe(text);
+  expect(target.querySelectorAll('a').length).toBe(links);
+});

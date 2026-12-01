@@ -14,28 +14,147 @@
     -->
   <link rel="manifest" href="/manifest.json" />
   <title>narou-watcher</title>
+  <style>
+    #boot-error {
+      display: none;
+      box-sizing: border-box;
+      min-height: 100vh;
+      padding: 24px 16px;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+      color: #1f2328;
+      background: #f6f7f9;
+    }
+    #boot-error.visible { display: flex; }
+    #boot-error .card {
+      width: 100%;
+      max-width: 400px;
+      padding: 28px 24px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 8px 24px rgba(0, 0, 0, .06);
+      text-align: center;
+    }
+    #boot-error .icon { width: 40px; height: 40px; color: #00bcd4; }
+    #boot-error h1 { margin: 12px 0 8px; font-size: 18px; font-weight: 600; }
+    #boot-error p { margin: 0; font-size: 14px; line-height: 1.6; color: #59636e; }
+    #boot-error button {
+      margin-top: 20px;
+      padding: 10px 24px;
+      border: 0;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(0, 0, 0, .87);
+      background: #00bcd4;
+      cursor: pointer;
+    }
+    #boot-error button:hover { background: #0097a7; }
+    #boot-error button:disabled { opacity: .6; cursor: default; }
+    #boot-error .spinner {
+      display: none;
+      width: 16px;
+      height: 16px;
+      margin-right: 8px;
+      vertical-align: -3px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: boot-spin .8s linear infinite;
+    }
+    #boot-error.reloading .spinner { display: inline-block; }
+    @keyframes boot-spin { to { transform: rotate(360deg); } }
+    @media (prefers-color-scheme: dark) {
+      #boot-error { color: #e6edf3; background: #121212; }
+      #boot-error .card { background: #1e1e1e; box-shadow: none; border: 1px solid #333; }
+      #boot-error p { color: #9198a1; }
+    }
+  </style>
+  <script>
+    // JS/CSS の読み込みに失敗したとき (デプロイでファイル名のハッシュが変わったのに
+    // 古い index.html がキャッシュから使われた場合など) にエラー画面を出し、
+    // タブが表示されているときに自動で 1 回だけ再読み込みする。
+    // 自動再読み込みは RELOAD_COOLDOWN_MS 以内には繰り返さないのでループしない。
+    (function () {
+      var STORAGE_KEY = 'narou-watcher:boot-reload-at';
+      var RELOAD_COOLDOWN_MS = 30 * 1000;
+      var failed = false;
+
+      function lastReloadAt() {
+        try { return Number(sessionStorage.getItem(STORAGE_KEY)) || 0; } catch (e) { return 0; }
+      }
+
+      function reload(auto) {
+        try { sessionStorage.setItem(STORAGE_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+        var el = document.getElementById('boot-error');
+        if (el) {
+          el.classList.add('reloading');
+          var btn = el.querySelector('button');
+          if (btn) btn.disabled = true;
+          var status = document.getElementById('boot-error-status');
+          if (status) status.textContent = auto ? '自動で再読み込みしています…' : '再読み込みしています…';
+        }
+        window.location.reload();
+      }
+
+      function tryAutoReload() {
+        if (!failed || document.visibilityState !== 'visible') return;
+        if (Date.now() - lastReloadAt() < RELOAD_COOLDOWN_MS) return;
+        reload(true);
+      }
+
+      function showError() {
+        if (failed) return;
+        failed = true;
+        var el = document.getElementById('boot-error');
+        if (!el) {
+          // body がまだパースされていない
+          document.addEventListener('DOMContentLoaded', function () { failed = false; showError(); });
+          return;
+        }
+        el.classList.add('visible');
+        el.querySelector('button').addEventListener('click', function () { reload(false); });
+        document.addEventListener('visibilitychange', tryAutoReload);
+        tryAutoReload();
+      }
+
+      // リソースの読み込みエラーはバブリングしないので capture で拾う
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (!t || t === window) return;
+        if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /stylesheet|modulepreload/.test(t.rel))) {
+          console.error('Failed to load', t.src || t.href);
+          showError();
+        }
+      }, true);
+
+      // エラーイベントが出ないまま起動できなかった場合の保険
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          if (document.getElementById('boot-error')) showError();
+        }, 5000);
+      });
+    })();
+  </script>
 </head>
 
 <body>
   <noscript>You need to enable JavaScript to run this app.</noscript>
   <div id="root">
-    <span>Maybe URL of the script has changed?</span>
-    <button onclick="location.reload()">reload</button>
+    <div id="boot-error" role="alert">
+      <div class="card">
+        <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
+        </svg>
+        <h1>アプリを読み込めませんでした</h1>
+        <p id="boot-error-status">アプリが更新された可能性があります。<br>再読み込みしてください。</p>
+        <button type="button"><span class="spinner"></span>再読み込み</button>
+      </div>
+    </div>
   </div>
-  <script type="module" src="/src/index.tsx" onload="handleSuccess" onerror="handleError"></script>
-  <script>
-    function handleSuccess() {
-      sessionStorage.removeItem('reloaded');
-    }
-    function handleError() {
-      if (sessionStorage.getItem('reloaded')) {
-        console.error('Failed to load script');
-        return;
-      }
-      sessionStorage.setItem('reloaded', 'true');
-      window.location.reload();
-    }
-  </script>
+  <script type="module" src="/src/index.tsx"></script>
 </body>
 
 </html>

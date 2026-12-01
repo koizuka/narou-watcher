@@ -21,12 +21,12 @@ import { NarouApi } from '../narouApi/NarouApi';
 import { clearCache, useIsNoticeList } from '../narouApi/useIsNoticeList';
 import { useNotification } from '../narouApi/useNotification';
 import { BEWARE_TIME, InitialItemsState, itemsStateReducer, SelectCommand } from '../reducer/ItemsState';
-import { AutoLinkText } from './AutoLinkText';
 import { BookmarkSelector } from './BookmarkSelector';
 import { MaintenanceNotice } from './MaintenanceNotice';
 import { NarouLoginForm } from './NarouLoginForm';
 import { NarouUpdateList } from './NarouUpdateList';
 import { OpenConfirmDialog } from './OpenConfirmDialog';
+import { ServerErrorNotice } from './ServerErrorNotice';
 import { WaitingForNovelDialog } from './WaitingForNovelDialog';
 
 const UserTopURL = 'https://syosetu.com/user/top/';
@@ -153,12 +153,7 @@ function NarouUpdateScreen({ server, onUnauthorized }: { server: NarouApi, onUna
     if (error.isMaintenance) {
       return <MaintenanceNotice />;
     }
-    return <div>
-      Server({JSON.stringify(server.baseUrl)}) is not working...?
-      <button onClick={() => { window.location.reload(); }}>reload</button>
-      <p>status: {error.status}</p>
-      <code><AutoLinkText text={error.message} /></code>
-    </div>;
+    return <ServerErrorNotice server={server.baseUrl} status={error.status} message={error.message} />;
   }
   if (!items) {
     return <Backdrop sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.drawer + 1 }} open={true}>
