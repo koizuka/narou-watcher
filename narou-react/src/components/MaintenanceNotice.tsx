@@ -5,7 +5,11 @@ const NarouTopURL = 'https://syosetu.com/';
 
 export function MaintenanceNotice() {
   useEffect(() => {
+    const prevTitle = document.title;
     document.title = 'なろう メンテナンス中';
+    return () => {
+      document.title = prevTitle;
+    };
   }, []);
 
   return <Box sx={{ p: 2 }} data-testid="maintenance-notice">

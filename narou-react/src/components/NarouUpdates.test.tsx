@@ -84,7 +84,8 @@ test('login page when not logged in', async () => {
 
 test('maintenance notice when narou is under maintenance', async () => {
 	const { mockCall, api } = setup();
-	mockCall.mockImplementation(() => Promise.reject(new ApiError(503, 'Under Maintenance: 小説家になろうはメンテナンス中です (https://syosetu.com/favnovelmain/isnoticelist/)\n')));
+	const titleBefore = document.title;
+	mockCall.mockImplementation(() => Promise.reject(new ApiError(503, 'Under Maintenance:小説家になろうはメンテナンス中です (https://syosetu.com/favnovelmain/isnoticelist/)\n')));
 
 	await act(async () => {
 		render(
@@ -100,6 +101,10 @@ test('maintenance notice when narou is under maintenance', async () => {
 	expect(await screen.findByTestId('maintenance-notice')).toBeInTheDocument();
 	expect(screen.getByText('小説家になろうはメンテナンス中です')).toBeInTheDocument();
 	expect(document.title).toBe('なろう メンテナンス中');
+
+	// アンマウントで元のタイトルに戻る
+	cleanup();
+	expect(document.title).toBe(titleBefore);
 });
 
 test('generic error view for other 503 errors', async () => {
