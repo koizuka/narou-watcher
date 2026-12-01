@@ -1,6 +1,7 @@
 package narou
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -312,6 +313,48 @@ func Test_twoStepAuthToken(t *testing.T) {
 			page.Url = &url.URL{Path: tt.path}
 			if got := twoStepAuthToken(page); got != tt.want {
 				t.Errorf("twoStepAuthToken() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNarouWatcher_GetPage_Maintenance(t *testing.T) {
+	const maintenanceHtml = `<!DOCTYPE html><html><head><title>メンテナンス中 | 小説家になろうグループ</title></head><body>メンテナンス中</body></html>`
+	const normalHtml = `<!DOCTYPE html><html><head><title>ユーザホーム | 小説家になろう</title></head><body></body></html>`
+	tests := []struct {
+		name            string
+		status          int
+		body            string
+		wantMaintenance bool
+		wantErr         bool
+	}{
+		{name: "503 maintenance page", status: http.StatusServiceUnavailable, body: maintenanceHtml, wantMaintenance: true, wantErr: true},
+		{name: "200 maintenance page", status: http.StatusOK, body: maintenanceHtml, wantMaintenance: true, wantErr: true},
+		{name: "500 error", status: http.StatusInternalServerError, body: normalHtml, wantErr: true},
+		{name: "normal page", status: http.StatusOK, body: normalHtml},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("content-type", "text/html; charset=UTF-8")
+				w.WriteHeader(tt.status)
+				_, _ = fmt.Fprint(w, tt.body)
+			}))
+			defer ts.Close()
+
+			watcher, err := NewNarouWatcher(Options{NotSaveCookieToFile: true})
+			if err != nil {
+				t.Fatalf("NewNarouWatcher returns err %v", err)
+			}
+
+			_, err = watcher.GetPage(ts.URL)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("GetPage() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			var maintenanceErr MaintenanceError
+			wrapped := fmt.Errorf("wrapped: %w", err)
+			if got := errors.As(wrapped, &maintenanceErr); got != tt.wantMaintenance {
+				t.Errorf("errors.As(MaintenanceError) = %v, want %v (err = %v)", got, tt.wantMaintenance, err)
 			}
 		})
 	}

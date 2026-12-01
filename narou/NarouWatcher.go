@@ -1,6 +1,7 @@
 package narou
 
 import (
+	"errors"
 	"fmt"
 	"github.com/koizuka/scraper"
 	"net/http"
@@ -22,6 +23,22 @@ type LoginError struct {
 
 func (e LoginError) Error() string {
 	return fmt.Sprintf("login Error: %v", e.LoginErrorMessage)
+}
+
+// MaintenanceError はなろう側がメンテナンス中であることを表す。
+type MaintenanceError struct {
+	URL string
+}
+
+func (e MaintenanceError) Error() string {
+	return fmt.Sprintf("小説家になろうはメンテナンス中です (%v)", e.URL)
+}
+
+// MaintenanceTitle はなろうのメンテナンスページの <title>
+const MaintenanceTitle = "メンテナンス中 | 小説家になろうグループ"
+
+func isMaintenancePage(page *scraper.Page) bool {
+	return page.Find("title").Text() == MaintenanceTitle
 }
 
 // TwoStepAuthRequired はログインに二段階認証コードが必要なことを表す。
@@ -250,7 +267,15 @@ func (narou *NarouWatcher) Logout() error {
 func (narou *NarouWatcher) GetPage(url string) (*scraper.Page, error) {
 	page, err := narou.session.GetPage(url)
 	if err != nil {
+		// メンテナンス中はメンテナンスページが 503 で返される
+		var respErr scraper.ResponseError
+		if errors.As(err, &respErr) && respErr.Response.StatusCode == http.StatusServiceUnavailable {
+			return nil, MaintenanceError{URL: url}
+		}
 		return nil, err
+	}
+	if isMaintenancePage(page) {
+		return nil, MaintenanceError{URL: url}
 	}
 
 	// ログイン

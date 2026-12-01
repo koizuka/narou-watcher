@@ -38,7 +38,7 @@ func GetFavNovelCategory(watcher *narou.NarouWatcher, url, wantTitle string) ([]
 		case narou.LoginError:
 			return nil, err
 		default:
-			return nil, fmt.Errorf("GetPage(%v) failed: %v", url, err)
+			return nil, fmt.Errorf("GetPage(%v) failed: %w", url, err)
 		}
 	}
 
@@ -65,7 +65,7 @@ func GetFavNovelListPage(watcher *narou.NarouWatcher, url string, wantTitle stri
 		case narou.LoginError:
 			return nil, err
 		default:
-			return nil, fmt.Errorf("GetPage(%v) failed: %v", url, err)
+			return nil, fmt.Errorf("GetPage(%v) failed: %w", url, err)
 		}
 	}
 
@@ -118,13 +118,13 @@ func GetIsNoticeListPage(watcher *narou.NarouWatcher, url string, wantTitle stri
 		case narou.LoginError:
 			return nil, err
 		default:
-			return nil, fmt.Errorf("GetPage(%v) failed: %v", url, err)
+			return nil, fmt.Errorf("GetPage(%v) failed: %w", url, err)
 		}
 	}
 
 	itemsPage, err := narou.ParseIsNoticeList(page, wantTitle)
 	if err != nil {
-		return nil, fmt.Errorf("%v from %v", err, url)
+		return nil, fmt.Errorf("%w from %v", err, url)
 	}
 	return itemsPage, nil
 }
@@ -310,6 +310,11 @@ func (apiService *NarouApiService) HandlerFunc(handler NarouApiHandlerType) func
 
 		body, err := handler(w.Header(), r, watcher)
 		if err != nil {
+			var maintenanceErr narou.MaintenanceError
+			if errors.As(err, &maintenanceErr) {
+				http.Error(w, fmt.Sprintf("Under Maintenance: %v", maintenanceErr), http.StatusServiceUnavailable)
+				return
+			}
 			switch err := err.(type) {
 			case narou.LoginError:
 				http.Error(w, "Unauthorized", http.StatusUnauthorized)
@@ -512,7 +517,7 @@ func novelInfoHandler(ncode, baseUrl string, r18 bool) NarouApiHandlerType {
 			case scraper.ResponseError:
 				return nil, err
 			default:
-				return nil, fmt.Errorf("%#v: %v", getUrl, err)
+				return nil, fmt.Errorf("%#v: %w", getUrl, err)
 			}
 			return nil, err
 		}

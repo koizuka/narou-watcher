@@ -23,6 +23,7 @@ import { useNotification } from '../narouApi/useNotification';
 import { BEWARE_TIME, InitialItemsState, itemsStateReducer, SelectCommand } from '../reducer/ItemsState';
 import { AutoLinkText } from './AutoLinkText';
 import { BookmarkSelector } from './BookmarkSelector';
+import { MaintenanceNotice } from './MaintenanceNotice';
 import { NarouLoginForm } from './NarouLoginForm';
 import { NarouUpdateList } from './NarouUpdateList';
 import { OpenConfirmDialog } from './OpenConfirmDialog';
@@ -148,6 +149,9 @@ function NarouUpdateScreen({ server, onUnauthorized }: { server: NarouApi, onUna
     console.log(`error = ${error.toString()}`);
     if (error.status === 401) {
       onUnauthorized();
+    }
+    if (error.isMaintenance) {
+      return <MaintenanceNotice />;
     }
     return <div>
       Server({JSON.stringify(server.baseUrl)}) is not working...?
