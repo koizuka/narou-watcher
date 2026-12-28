@@ -82,11 +82,20 @@
       var RELOAD_COOLDOWN_MS = 30 * 1000;
       var failed = false;
 
-      function lastReloadAt() {
-        try { return Number(sessionStorage.getItem(STORAGE_KEY)) || 0; } catch (e) { return 0; }
+      function reserveAutoReload() {
+        try {
+          var now = Date.now();
+          var last = Number(sessionStorage.getItem(STORAGE_KEY)) || 0;
+          if (now - last < RELOAD_COOLDOWN_MS) return false;
+          sessionStorage.setItem(STORAGE_KEY, String(now));
+          return true;
+        } catch (e) {
+          // 再読み込みの間隔を制限できない場合は手動操作に任せる
+          return false;
+        }
       }
 
-      function reload(auto) {
+      function manualReload() {
         try { sessionStorage.setItem(STORAGE_KEY, String(Date.now())); } catch (e) { /* ignore */ }
         var el = document.getElementById('boot-error');
         if (el) {
@@ -94,15 +103,9 @@
           var btn = el.querySelector('button');
           if (btn) btn.disabled = true;
           var status = document.getElementById('boot-error-status');
-          if (status) status.textContent = auto ? '自動で再読み込みしています…' : '再読み込みしています…';
+          if (status) status.textContent = '再読み込みしています…';
         }
         window.location.reload();
-      }
-
-      function tryAutoReload() {
-        if (!failed || document.visibilityState !== 'visible') return;
-        if (Date.now() - lastReloadAt() < RELOAD_COOLDOWN_MS) return;
-        reload(true);
       }
 
       function showError() {
@@ -114,8 +117,24 @@
           document.addEventListener('DOMContentLoaded', function () { failed = false; showError(); });
           return;
         }
-        el.classList.add('visible');
-        el.querySelector('button').addEventListener('click', function () { reload(false); });
+        function revealError() {
+          el.classList.add('visible');
+          el.querySelector('button').addEventListener('click', manualReload);
+        }
+
+        function tryAutoReload() {
+          if (document.visibilityState !== 'visible') return;
+          document.removeEventListener('visibilitychange', tryAutoReload);
+          if (!el.isConnected) return;
+          if (!reserveAutoReload()) {
+            revealError();
+            return;
+          }
+          // 自動復旧中はエラーを見せず、遷移が進まない場合だけ手動操作を提供する
+          setTimeout(revealError, 5000);
+          window.location.reload();
+        }
+
         document.addEventListener('visibilitychange', tryAutoReload);
         tryAutoReload();
       }
