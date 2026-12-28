@@ -82,14 +82,23 @@
       var RELOAD_COOLDOWN_MS = 30 * 1000;
       var failed = false;
 
-      function lastReloadAt() {
-        try { return Number(sessionStorage.getItem(STORAGE_KEY)) || 0; } catch (e) { return 0; }
+      function reserveAutoReload() {
+        try {
+          var now = Date.now();
+          var last = Number(sessionStorage.getItem(STORAGE_KEY)) || 0;
+          if (now - last < RELOAD_COOLDOWN_MS) return false;
+          sessionStorage.setItem(STORAGE_KEY, String(now));
+          return true;
+        } catch (e) {
+          // 再読み込みの間隔を制限できない場合は手動操作に任せる
+          return false;
+        }
       }
 
-      function reload() {
+      function manualReload() {
         try { sessionStorage.setItem(STORAGE_KEY, String(Date.now())); } catch (e) { /* ignore */ }
         var el = document.getElementById('boot-error');
-        if (el && el.classList.contains('visible')) {
+        if (el) {
           el.classList.add('reloading');
           var btn = el.querySelector('button');
           if (btn) btn.disabled = true;
@@ -110,20 +119,20 @@
         }
         function revealError() {
           el.classList.add('visible');
-          el.querySelector('button').addEventListener('click', reload);
+          el.querySelector('button').addEventListener('click', manualReload);
         }
 
         function tryAutoReload() {
           if (document.visibilityState !== 'visible') return;
           document.removeEventListener('visibilitychange', tryAutoReload);
           if (!el.isConnected) return;
-          if (Date.now() - lastReloadAt() < RELOAD_COOLDOWN_MS) {
+          if (!reserveAutoReload()) {
             revealError();
             return;
           }
           // 自動復旧中はエラーを見せず、遷移が進まない場合だけ手動操作を提供する
           setTimeout(revealError, 5000);
-          reload();
+          window.location.reload();
         }
 
         document.addEventListener('visibilitychange', tryAutoReload);
