@@ -29,7 +29,7 @@ type NovelInfo struct {
 	AuthorURL       string      `find:"body div.p-novel__author a" attr:"href"`
 	BookmarkURL     *string     `find:"body a.p-bookmark-bar__bkm-link" attr:"href"`
 	BookmarkNo      *uint       `find:"body a.p-bookmark-bar__bkm-link" re:"nowcategory=([0-9]+)" attr:"href"`
-	BookmarkEpisode *uint       `find:"body div.novellingindex_bookmarker_no a" attr:"href" re:"\\/[a-zA-z0-9]*\\/([0-9]+)\\/$"`
+	BookmarkEpisode *uint       `find:"body div.p-novel__bookmarker-no a, body:not(:has(div.p-novel__bookmarker-no a)) div.novellingindex_bookmarker_no a" attr:"href" re:"\\/[a-zA-z0-9]*\\/([0-9]+)\\/$"`
 	Index           *NovelIndex `find:"body div.p-eplist"`
 }
 
