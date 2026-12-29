@@ -2,6 +2,9 @@ import { defineConfig } from "vite";
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
+  // 同じビルドを localhost のルート・公開サーバーの /narou/・GitHub Pages の
+  // どこに置いても読み込めるよう、アセットは相対パスで参照する
+  base: './',
   build: {
     outDir: "build",
     rollupOptions: {

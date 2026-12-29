@@ -44,7 +44,7 @@ jobs:
         run: npm run test:ci
 
       - name: Build
-        run: npm run build -- --base=/narou/
+        run: npm run build
 
       - name: deploy
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
