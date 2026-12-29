@@ -194,6 +194,26 @@ REC2GENRE
 </html>
 `
 
+func TestParseNovelInfoBookmarkLayouts(t *testing.T) {
+	// The shared fixture includes both layouts. Each must also work on its own.
+	for _, remove := range []string{".novellingindex_bookmarker_no", ".p-novel__bookmarker-no"} {
+		t.Run("without "+remove, func(t *testing.T) {
+			page, err := NewPageFromText(html)
+			if err != nil {
+				t.Fatal(err)
+			}
+			page.Find(remove).Remove()
+			got, err := ParseNovelInfo(page)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.BookmarkEpisode == nil || *got.BookmarkEpisode != 3 {
+				t.Error("expected bookmark for episode 3")
+			}
+		})
+	}
+}
+
 func TestParseNovelInfo(t *testing.T) {
 	type args struct {
 		html string
